@@ -1,4 +1,6 @@
-# Distributed Flash Sale System — V1 Naive (Initial Setup)
+# Distributed Flash Sale System (Initial Setup)
+
+untuk awal awal belum ada proteksi sama tools nggak jelas ya guys, hhe
 
 ## Komponen saat ini
 

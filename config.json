@@ -1,0 +1,6 @@
+{
+  "worker_count": 3,
+  "product_name": "sepatu",
+  "stock": 100,
+  "order_count": 1000
+}

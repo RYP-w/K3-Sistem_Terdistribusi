@@ -1,0 +1,19 @@
+Daftar file starter project:
+- .dockerignore
+- .gitignore
+- Dockerfile
+- README-Arch-Linux.md
+- README-Windows.md
+- README.md
+- common.py
+- config.json
+- controller.py
+- db.py
+- dispatcher.py
+- docker-compose.yml
+- gateway.py
+- inventory.py
+- load_generator.py
+- requirements-controller.txt
+- requirements.txt
+- worker.py

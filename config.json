@@ -1,6 +1,10 @@
 {
-  "worker_count": 3,
-  "product_name": "sepatu",
-  "stock": 100,
-  "order_count": 1000
+  "worker_count": 4,
+  "item": {
+    "name": "Tas",
+    "quantity": 15000
+  },
+  "request_count": 20000,
+  "request_concurrency": 100,
+  "gateway_url": "http://localhost:8000"
 }

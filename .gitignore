@@ -1,5 +1,7 @@
 .venv/
 __pycache__/
-*.pyc
-results/*
+*.py[cod]
+.DS_Store
+.vscode/
+.idea/
 .FILE/

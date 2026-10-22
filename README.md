@@ -1,176 +1,66 @@
-# Distributed Flash Sale System (Initial Setup)
+# simulasi pemrosesan order flash sale terdistribusi menggunakan inventory sharding untuk analisis performa performa worker
 
-untuk awal awal belum ada proteksi sama tools nggak jelas ya guys, hhe
+## File
+### Service dan logika aplikasi
 
-## Komponen saat ini
+- `controller.py` — CLI utama untuk membaca dan menyimpan konfigurasi, mengelola
+  lifecycle Docker Compose, menyiapkan Redis/MongoDB, menjalankan service, mengirim
+  beban order, menunggu hasil, dan menampilkan metrik simulasi.
+- `gateway.py` — HTTP API berbasis Flask. Memeriksa health check dan memvalidasi
+  order sebelum memasukkannya secara idempoten ke Redis Stream `orders:incoming`.
+- `dispatcher.py` — Consumer Redis Stream yang merutekan setiap order ke stream
+  shard yang sesuai. Pemilihan shard memakai rotasi dan memprioritaskan shard yang
+  masih memiliki stok.
+- `worker.py` — Consumer untuk stream shard. Worker mengambil lease shard,
+  memperbarui lease, mengurangi stok secara atomik, menangani order yang gagal
+  atau berhasil, lalu menyimpan satu log akhir per order ke MongoDB.
+- `load_generator.py` — Pembuat beban HTTP yang mengirim banyak order secara
+  paralel ke Gateway, menggunakan sesi keep-alive per thread dan retry untuk
+  request yang gagal.
+- `inventory.py` — Utilitas pembagian stok total ke sejumlah shard dan inisialisasi
+  metadata simulasi serta stok shard di Redis.
+- `common.py` — Helper koneksi Redis, pembuatan consumer group Redis Stream, dan
+  penungguan sampai Redis siap digunakan.
+- `db.py` — Helper koneksi MongoDB, akses collection log order, pembuatan index
+  unik `order_id`, dan penghapusan log untuk simulasi baru.
 
-- `controller/controller.py` — CLI untuk mengubah worker, barang/stok, jumlah order, start/stop simulasi.
-- `simulator/load_generator.py` — membuat sejumlah order dan memasukkannya ke Redis queue.
-- `worker/worker.py` — worker Python yang terus berjalan, mengambil order dari Redis, lalu menjalankan V1 Naive: GET → CHECK → SET.
-- `redis` — penyimpan stok dan queue sederhana.
-- `docker-compose.yml` — menjalankan Redis dan worker dengan jumlah replica yang dapat diubah.
+### Konfigurasi dan deployment
 
-## Kenapa queue memakai Redis List dulu?
+- `config.json` — Konfigurasi simulasi yang dapat diubah, meliputi jumlah worker,
+  nama dan stok item, jumlah order, konkurensi pengiriman, serta URL Gateway.
+- `docker-compose.yml` — Mendefinisikan service Redis, MongoDB, Gateway,
+  Dispatcher, dan Worker; termasuk network port, volume persisten, health check,
+  environment variable, dependency, dan restart policy.
+- `Dockerfile` — Membuat image Python untuk service aplikasi dengan Python 3.12,
+  dependency dari `requirements.txt`, dan source file Python.
+- `requirements.txt` — Dependency Python yang dibutuhkan service di dalam
+  container: Flask, Redis, PyMongo, dan Requests.
+- `requirements-controller.txt` — Dependency Python yang dibutuhkan controller
+  lokal untuk mengakses Docker-related service, Redis, MongoDB, dan Gateway.
+- `.dockerignore` — Menentukan file lokal seperti virtual environment, cache,
+  hasil simulasi, dan metadata editor yang tidak perlu dikirim ke Docker build
+  context.
+- `.gitignore` — Mengecualikan virtual environment, cache Python, metadata
+  editor, file sistem, dan folder `.FILE` dari Git.
 
-Tahap ini sengaja meminimalkan komponen. Redis List (`RPUSH`/`BLPOP`) dipakai sebagai antrean sederhana. Nanti dapat diganti/ditambah Redis Streams ketika proyek masuk tahap stream processing.
+Alur pemrosesan utama adalah:
+`load_generator.py` mengirim order ke `gateway.py` → `dispatcher.py` memilih
+stream shard → `worker.py` memproses stok dan menulis log melalui `db.py`.
+`controller.py` mengatur seluruh siklus tersebut, sedangkan `docker-compose.yml`
+menyediakan Redis dan MongoDB beserta service aplikasinya.
 
-## Prasyarat
 
-### Arch Linux
+## Nilai awal
 
-- Docker Engine
-- Docker Compose plugin
-- Python 3.12+
-
-Pastikan ini bekerja:
-
-```bash
-docker --version
-docker compose version
-python --version
-```
-
-### Windows
-
-- Docker Desktop (dengan Docker Compose)
-- Python 3.12+
-
-Pastikan perintah berikut bekerja di PowerShell:
-
-```powershell
-docker --version
-docker compose version
-python --version
-```
-
-Kode controller tidak bergantung pada shell tertentu; ia memanggil `docker compose` melalui Python `subprocess`, sehingga alur CLI sama di Linux dan Windows.
-
-## Instal dependency Python
-
-### Arch Linux
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-controller.txt
-```
-
-### Windows PowerShell
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-controller.txt
-```
+- Worker: `4`
+- Item: `Tas`
+- Stok awal: `15000`
+- Jumlah order: `20000`
+- Kuantitas per order: `1`
 
 ## Menjalankan
 
-Dari root proyek:
+Ikuti file panduan OS yang sesuai:
 
-```bash
-python controller/controller.py
-```
-
-Menu:
-
-```text
-[1] Change Count Worker
-[2] Set Barang dan Stok
-[3] Set Jumlah Order Masuk
-[4] Start Simulation
-[5] Show Status
-[6] Stop Workers
-[0] Exit
-```
-
-Contoh eksperimen pertama:
-
-```text
-Worker = 8
-Stock  = 100
-Orders = 500
-```
-
-Lalu pilih `Start Simulation`.
-
-Controller akan:
-
-1. Menyalakan Redis.
-2. Menyetel stok awal.
-3. Menghapus queue dan hasil eksperimen sebelumnya.
-4. Menyalakan jumlah worker sesuai konfigurasi.
-5. Menjalankan load generator.
-6. Menunggu semua order menghasilkan result.
-7. Menampilkan hasil.
-
-## Mengapa worker terus berjalan?
-
-Worker adalah proses long-running:
-
-```text
-start
-  ↓
-wait for order
-  ↓
-process
-  ↓
-wait again
-  ↓
-...
-```
-
-Load generator berbeda: ia mengirim N order lalu selesai. Jadi satu kali load generator dijalankan dapat diperlakukan sebagai satu sesi flash-sale/eksperimen.
-
-## Catatan V1 Naive
-
-Kode V1 sengaja mempunyai celah waktu:
-
-```text
-GET stock
-   ↓
-CHECK stock > 0
-   ↓
-(delay)
-   ↓
-SET stock = stock - 1
-```
-
-Dengan beberapa worker yang mengakses stok yang sama, dua worker dapat membaca angka yang sama sebelum salah satunya menulis. Delay kecil pada worker hanya untuk membuat kondisi balapan lebih mudah diamati pada komputer lokal.
-
-Jangan menganggap hasil `oversell` akan selalu muncul pada setiap run. Race condition bersifat timing-dependent. Ulangi eksperimen beberapa kali dan bandingkan hasilnya.
-
-## Perintah Docker manual
-
-Menyalakan Redis:
-
-```bash
-docker compose up -d redis
-```
-
-Menjalankan 4 worker:
-
-```bash
-docker compose up -d --build --scale worker=4 worker
-```
-
-Menjalankan 8 worker:
-
-```bash
-docker compose up -d --build --scale worker=8 worker
-```
-
-Menghentikan worker:
-
-```bash
-docker compose stop worker
-```
-
-Menghentikan dan menghapus container proyek:
-
-```bash
-docker compose down
-```
-
-## Batasan tahap awal
-
-Hasil order belum disimpan di MongoDB. Hasil hanya disimpan sementara di Redis untuk keperluan pengukuran awal. Ini sengaja agar fondasi eksperimen V1 dapat dipahami sebelum menambah komponen sistem terdistribusi berikutnya.
+- `README-Windows.md`
+- `README-Arch-Linux.md`

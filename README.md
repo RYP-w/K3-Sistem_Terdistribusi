@@ -1,4 +1,4 @@
-# simulasi pemrosesan order flash sale terdistribusi menggunakan inventory sharding untuk analisis performa performa worker
+# simulasi pemrosesan order flash sale terdistribusi menggunakan inventory sharding untuk analisis performa worker
 
 ## File
 ### Service dan logika aplikasi
@@ -64,3 +64,29 @@ Ikuti file panduan OS yang sesuai:
 
 - `README-Windows.md`
 - `README-Arch-Linux.md`
+
+## Metrik pada controller
+
+Opsi **4** menampilkan hasil transaksi dan pembagian order per worker, lalu
+menyimpan satu ringkasan JSON di `results/` untuk perbandingan antarpercobaan.
+Setiap file memuat konfigurasi, waktu mulai (UTC), status, metrik, dan rincian worker.
+
+- Durasi pengiriman mencakup seluruh percobaan HTTP dan retry. Durasi end-to-end
+  dihitung dari awal pengiriman hingga controller selesai menunggu log MongoDB.
+- Throughput adalah jumlah log yang teramati sampai akhir pengukuran dibagi
+  durasi end-to-end, termasuk pembelian yang ditolak. Status **parsial** menandai
+  pengiriman atau log yang belum terkonfirmasi lengkap. Pada hasil parsial,
+  jumlah log akhir dapat bertambah setelah pengukuran berhenti.
+- Controller mengambil sampel `docker stats` di latar belakang dan menjumlahkan
+  CPU serta RAM gateway, dispatcher, Redis, MongoDB, dan seluruh worker pada tiap
+  sampel. CPU rata-rata adalah rata-rata dari total tersebut. CPU 100% setara
+  dengan satu inti logis pada container Linux. RAM puncak adalah total RAM
+  terpakai tertinggi yang teramati, dalam MiB. Proses controller di host berada
+  di luar cakupan pengukuran. Jumlah sampel dan catatan ditampilkan jika
+  pengukuran terhenti atau simulasi terlalu singkat untuk memperoleh sampel.
+- Tabel worker menghitung order dari log MongoDB dan menampilkan ID worker,
+  shard yang diproses, serta jumlah order sukses dan ditolak.
+
+Opsi **5** meminta konfirmasi lalu menjalankan `docker compose down --remove-orphans`
+untuk proyek ini. Volume Redis dan MongoDB serta file ringkasan di `results/`
+tetap tersimpan. Opsi **3** membangun ulang sekaligus menghapus volume lama.

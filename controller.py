@@ -334,7 +334,7 @@ def metric(label, value):
 def show_result(report):
     load = report["load"]
     config = report["config"]
-    section(f"Hasil simulasi | {config['worker_count']} worker | {report['status'].upper()}")
+    section(f"Hasil simulasi | {config['worker_count']} worker")
     metric("Item / stok awal", f"{config['item']['name']} / {config['item']['quantity']}")
     metric("Order dikirim", load["sent"])
     metric("Dikonfirmasi Gateway", load["accepted"])
@@ -342,8 +342,6 @@ def show_result(report):
     metric("Log akhir MongoDB", report["logged"])
     metric("Pembelian berhasil", report["successful"])
     metric("Pembelian ditolak", report["rejected"])
-    if report["status"] == "parsial":
-        print("  Pengiriman atau pencatatan belum terkonfirmasi lengkap.")
 
     section("Kinerja simulasi")
     metric("Durasi pengiriman", f"{report['send_seconds']:.2f} detik")

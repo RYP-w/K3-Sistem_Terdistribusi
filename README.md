@@ -1,4 +1,4 @@
-# simulasi pemrosesan order flash sale terdistribusi menggunakan inventory sharding untuk analisis performa worker
+# simulasi pemrosesan order flash sale terdistribusi menggunakan inventory sharding untuk analisis performa performa worker
 
 ## File
 ### Service dan logika aplikasi

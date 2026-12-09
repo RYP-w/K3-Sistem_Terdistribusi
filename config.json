@@ -1,7 +1,7 @@
 {
   "worker_count": 8,
   "item": {
-    "name": "Sepatu",
+    "name": "Tas",
     "quantity": 15000
   },
   "request_count": 20000,

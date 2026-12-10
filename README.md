@@ -84,8 +84,9 @@ Setiap file memuat konfigurasi, waktu mulai (UTC), status, metrik, dan rincian w
   terpakai tertinggi yang teramati, dalam MiB. Proses controller di host berada
   di luar cakupan pengukuran. Jumlah sampel dan catatan ditampilkan jika
   pengukuran terhenti atau simulasi terlalu singkat untuk memperoleh sampel.
-- Tabel worker menghitung order dari log MongoDB dan menampilkan ID worker,
-  shard yang diproses, serta jumlah order sukses dan ditolak.
+- Tabel worker menampilkan ID, nama, shard, serta jumlah order sukses dan ditolak.
+  Nama seperti `Worker 1` mengikuti urutan ID dalam satu simulasi dan disimpan
+  di field `workers[].name` pada JSON.
 
 Opsi **5** meminta konfirmasi lalu menjalankan `docker compose down --remove-orphans`
 untuk proyek ini. Volume Redis dan MongoDB serta file ringkasan di `results/`

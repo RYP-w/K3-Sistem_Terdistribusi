@@ -303,6 +303,9 @@ def start_simulation(config):
         print(f"Gagal membaca hasil MongoDB: {exc}")
         return
 
+    for number, worker in enumerate(workers, start=1):
+        worker["name"] = f"Worker {number}"
+
     total = sum(w["orders"] for w in workers)
     successful = sum(w["successful"] for w in workers)
     rejected = sum(w["rejected"] for w in workers)
@@ -367,10 +370,10 @@ def show_result(report):
     workers = report["workers"]
     metric("Worker dengan log / target", f"{len(workers)} / {report['config']['worker_count']}")
     if workers:
-        print(f"  {'Worker':<14} {'Order':>8} {'Sukses':>8} {'Ditolak':>8}   Shard")
+        print(f"  {'ID Worker':<14} {'Nama':<10} {'Order':>8} {'Sukses':>8} {'Ditolak':>8}   Shard")
     for worker in workers:
         shards = ", ".join(str(i) for i in sorted(worker["shards"]))
-        print(f"  {worker['_id']:<14} {worker['orders']:>8} {worker['successful']:>8} "
+        print(f"  {worker['_id']:<14} {worker['name']:<10} {worker['orders']:>8} {worker['successful']:>8} "
               f"{worker['rejected']:>8}   {shards}")
 
 

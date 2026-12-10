@@ -28,7 +28,6 @@ services:
 
   gateway:
     build: .
-    command: ["python", "gateway.py"]
     environment:
       REDIS_HOST: redis
       REDIS_PORT: "6379"

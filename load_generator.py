@@ -2,6 +2,7 @@
 
 import argparse
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -26,6 +27,7 @@ def send_one(base_url, item_name, number, max_retries=4):
     }
 
     session = get_session()
+    last_error = "Tidak ada percobaan pengiriman."
     for attempt in range(max_retries):
         try:
             response = session.post(
@@ -35,22 +37,19 @@ def send_one(base_url, item_name, number, max_retries=4):
             )
             if response.status_code in (200, 202):
                 body = response.json()
-                return bool(body.get("accepted")), None
+                if body.get("accepted"):
+                    return True, None
+                return False, f"HTTP {response.status_code}: order tidak dikonfirmasi"
+            last_error = f"HTTP {response.status_code}: {response.text[:200]}"
             if 400 <= response.status_code < 500:
-                try:
-                    message = response.json().get("error", response.text)
-                except ValueError:
-                    message = response.text
-                return False, message
-        except requests.RequestException:
-            # Coba lagi dengan ID order yang sama agar respons yang hilang
-            # tidak membuat duplikat.
-            pass
+                return False, last_error
+        except requests.RequestException as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
 
         if attempt < max_retries - 1:
-            continue
+            time.sleep(0.1 * 2 ** attempt)
 
-    return False, "Gateway did not accept the order after retries"
+    return False, f"{order_id}: gagal setelah {max_retries} percobaan. {last_error}"
 
 
 def generate_orders(base_url, item_name, count, concurrency=100):
@@ -77,7 +76,7 @@ def generate_orders(base_url, item_name, count, concurrency=100):
             else:
                 failed += 1
                 if failed <= 5:
-                    print(f"[Load Generator] Order gagal: {error}", flush=True)
+                    print(f"\n[Load Generator] Order gagal: {error}", flush=True)
 
             if done % 1000 == 0 or done == count:
                 print(

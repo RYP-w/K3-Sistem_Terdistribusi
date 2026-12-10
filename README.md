@@ -6,7 +6,8 @@
 - `controller.py` — CLI utama untuk membaca dan menyimpan konfigurasi, mengelola
   lifecycle Docker Compose, menyiapkan Redis/MongoDB, menjalankan service, mengirim
   beban order, menunggu hasil, dan menampilkan metrik simulasi.
-- `gateway.py` — HTTP API berbasis Flask. Memeriksa health check dan memvalidasi
+- `gateway.py` — HTTP API Flask yang dijalankan Gunicorn di container. Koneksi
+  HTTP dapat dipakai ulang untuk beberapa order. Gateway memeriksa health check dan memvalidasi
   order sebelum memasukkannya secara idempoten ke Redis Stream `orders:incoming`.
 - `dispatcher.py` — Consumer Redis Stream yang merutekan setiap order ke stream
   shard yang sesuai. Pemilihan shard memakai rotasi dan memprioritaskan shard yang
@@ -34,7 +35,7 @@
 - `Dockerfile` — Membuat image Python untuk service aplikasi dengan Python 3.12,
   dependency dari `requirements.txt`, dan source file Python.
 - `requirements.txt` — Dependency Python yang dibutuhkan service di dalam
-  container: Flask, Redis, PyMongo, dan Requests.
+  container: Flask, Gunicorn, Redis, PyMongo, dan Requests.
 - `requirements-controller.txt` — Dependency Python yang dibutuhkan controller
   lokal untuk mengakses Docker-related service, Redis, MongoDB, dan Gateway.
 - `.dockerignore` — Menentukan file lokal seperti virtual environment, cache,

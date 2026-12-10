@@ -87,7 +87,7 @@ def get_local_mongo():
     )
 
 
-def wait_for_databases(timeout_seconds=90):
+def wait_for_databases(mongo_client, timeout_seconds=90):
     print("Menunggu Redis dan MongoDB siap...", flush=True)
     end_time = time.monotonic() + timeout_seconds
     last_error = ""
@@ -99,7 +99,7 @@ def wait_for_databases(timeout_seconds=90):
         except Exception as exc:
             last_error = str(exc)
         try:
-            get_local_mongo().admin.command("ping")
+            mongo_client.admin.command("ping")
             mongo_ok = True
         except Exception as exc:
             last_error = str(exc)
@@ -133,7 +133,7 @@ def clear_project_keys(redis_client):
             redis_client.delete(*batch)
 
 
-def initialize_data(config):
+def initialize_data(config, collection):
     redis_client = get_local_redis()
     clear_project_keys(redis_client)
 
@@ -146,8 +146,6 @@ def initialize_data(config):
         request_count=config["request_count"],
     )
 
-    mongo_client = get_local_mongo()
-    collection = mongo_client["flash_sale"]["order_logs"]
     collection.delete_many({})
     collection.create_index("order_id", unique=True)
 
@@ -213,19 +211,15 @@ def rebuild_simulation(config):
         return
     if not compose(["up", "-d", "redis", "mongodb"]):
         return
-    if not wait_for_databases():
-        return
-    initialize_data(config)
+    with get_local_mongo() as mongo_client:
+        if not wait_for_databases(mongo_client):
+            return
+        initialize_data(config, mongo_client["flash_sale"]["order_logs"])
     if start_app_services(config) and wait_for_app(config):
         print("\nBuild simulasi selesai.")
 
 
-def get_log_collection():
-    return get_local_mongo()["flash_sale"]["order_logs"]
-
-
-def wait_for_logs(target_count, timeout_seconds=300):
-    collection = get_log_collection()
+def wait_for_logs(collection, target_count, timeout_seconds=300):
     end_time = time.monotonic() + timeout_seconds
     last_count = -1
 
@@ -261,19 +255,22 @@ def start_simulation(config):
     # untuk menghindari konflik dengan worker.
     if not compose(["stop", "gateway", "dispatcher", "worker"], check=False, quiet=True):
         return
-    if not wait_for_databases():
-        return
+    with get_local_mongo() as mongo_client:
+        if not wait_for_databases(mongo_client):
+            return
+        collection = mongo_client["flash_sale"]["order_logs"]
+        try:
+            initialize_data(config, collection)
+        except Exception as exc:
+            print(f"Gagal menyiapkan data: {exc}")
+            print("Pastikan Redis dan MongoDB dari project ini sedang berjalan.")
+            return
 
-    try:
-        initialize_data(config)
-    except Exception as exc:
-        print(f"Gagal menyiapkan data: {exc}")
-        print("Pastikan Redis dan MongoDB dari project ini sedang berjalan.")
-        return
+        if start_app_services(config) and wait_for_app(config):
+            run_orders(config, collection)
 
-    if not start_app_services(config) or not wait_for_app(config):
-        return
 
+def run_orders(config, collection):
     item_name = config["item"]["name"]
     request_count = int(config["request_count"])
     concurrency = int(config.get("request_concurrency", 100))
@@ -285,11 +282,11 @@ def start_simulation(config):
         started_at = time.monotonic()
         load = generate_orders(base_url, item_name, request_count, concurrency)
         send_seconds = time.monotonic() - started_at
-        observed = wait_for_logs(load["accepted"]) if load["accepted"] else 0
+        observed = wait_for_logs(collection, load["accepted"]) if load["accepted"] else 0
         elapsed = time.monotonic() - started_at
 
     try:
-        workers = list(get_log_collection().aggregate([
+        workers = list(collection.aggregate([
             {"$group": {
                 "_id": "$worker_id",
                 "shards": {"$addToSet": "$shard_id"},
